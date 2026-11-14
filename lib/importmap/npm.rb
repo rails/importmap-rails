@@ -54,13 +54,13 @@ class Importmap::Npm
     with_versions = importmap.scan(/^pin .*(?<=npm:|npm\/|skypack\.dev\/|unpkg\.com\/)([^@\/]+)@(\d+\.\d+\.\d+(?:[^\/\s"']*))/) |
       importmap.scan(/#{PIN_REGEX} #.*@(\d+\.\d+\.\d+(?:[^\s]*)).*$/)
 
-    with_versions.map! do |package, version|
-      [extract_base_package_name(package), version]
-    end.uniq!
-
     vendored_packages_without_version(with_versions).each do |package, path|
       $stdout.puts "Ignoring #{package} (#{path}) since no version is specified in the importmap"
     end
+
+    with_versions.map! do |package, version|
+      [extract_base_package_name(package), version]
+    end.uniq!
 
     with_versions
   end
