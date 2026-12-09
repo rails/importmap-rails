@@ -20,6 +20,38 @@ class CommandsTest < ActiveSupport::TestCase
     assert_includes JSON.parse(out), "imports"
   end
 
+  test "packages command reads default and additional importmap paths" do
+    File.write(
+      "#{@tmpdir}/dummy/config/importmap.rb",
+      'pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"'
+    )
+    File.write(
+      "#{@tmpdir}/dummy/config/importmap-extra.rb",
+      'pin "react", to: "https://cdn.skypack.dev/react@18.0.0"'
+    )
+    add_importmap_path("config/importmap-extra.rb")
+
+    out, _err = run_importmap_command("packages")
+
+    assert_includes out, "md5 2.2.0"
+    assert_includes out, "react 18.0.0"
+  end
+
+  test "update command updates pins in their additional importmap path" do
+    File.write("#{@tmpdir}/dummy/config/importmap.rb", 'pin "application"')
+    File.write(
+      "#{@tmpdir}/dummy/config/importmap-extra.rb",
+      'pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"'
+    )
+    add_importmap_path("config/importmap-extra.rb")
+
+    out, _err = run_importmap_command("update")
+
+    assert_includes out, "Pinning"
+    assert_includes File.read("#{@tmpdir}/dummy/config/importmap-extra.rb"), "# @2.3.0"
+    assert_not_includes File.read("#{@tmpdir}/dummy/config/importmap.rb"), "md5"
+  end
+
   test "update command prints message of no outdated packages" do
     out, _err = run_importmap_command("update")
 
@@ -147,6 +179,12 @@ class CommandsTest < ActiveSupport::TestCase
   private
     def importmap_config(content)
       File.write("#{@tmpdir}/dummy/config/importmap.rb", "#{content}\n")
+    end
+
+    def add_importmap_path(relative_path)
+      File.open("#{@tmpdir}/dummy/config/application.rb", "a") do |file|
+        file.puts "Dummy::Application.config.importmap.paths << Rails.root.join(#{relative_path.inspect})"
+      end
     end
 
     def run_importmap_command(command, *args)

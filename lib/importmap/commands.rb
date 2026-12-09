@@ -109,12 +109,19 @@ class Importmap::Commands < Thor
   end
 
   private
+    def importmap_paths
+      @importmap_paths ||= Importmap::Npm.importmap_paths(
+        Rails.root.join("config/importmap.rb"),
+        Rails.application.config.importmap.paths
+      )
+    end
+
     def packager
-      @packager ||= Importmap::Packager.new
+      @packager ||= Importmap::Packager.new(*importmap_paths)
     end
 
     def npm
-      @npm ||= Importmap::Npm.new
+      @npm ||= Importmap::Npm.new(*importmap_paths)
     end
 
     def pin_package(package, url, preload)
@@ -128,13 +135,7 @@ class Importmap::Commands < Thor
     end
 
     def update_importmap_with_pin(package, pin)
-      new_pin = "#{pin}\n"
-
-      if packager.packaged?(package)
-        gsub_file("config/importmap.rb", Importmap::Map.pin_line_regexp_for(package), pin, verbose: false)
-      else
-        append_to_file("config/importmap.rb", new_pin, verbose: false)
-      end
+      packager.update_pin(package, pin)
     end
 
     def handle_package_not_found(packages, from)
