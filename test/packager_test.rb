@@ -54,6 +54,17 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_not_includes File.read(default), "md5"
   end
 
+  test "updates a pin in every importmap path that defines it" do
+    default = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.update_pin("md5", 'pin "md5", to: "https://cdn.skypack.dev/md5@2.3.0" # @2.3.0')
+
+    assert_includes File.read(default), "# @2.3.0"
+    assert_includes File.read(extra), "# @2.3.0"
+  end
+
   test "removes a pin from every importmap path" do
     default = create_temp_importmap('pin "application"')
     extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
@@ -63,6 +74,17 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
 
     assert_not_includes File.read(extra), "md5"
     assert_includes File.read(default), "application"
+  end
+
+  test "appends a new pin to the first importmap path" do
+    default = create_temp_importmap('pin "application"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.update_pin("react", 'pin "react", to: "https://cdn/react@18.0.0" # @18.0.0')
+
+    assert_includes File.read(default), 'pin "react"'
+    assert_not_includes File.read(extra), "react"
   end
 
   test "packaged?" do

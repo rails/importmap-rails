@@ -18,7 +18,7 @@ class Importmap::Packager
   def initialize(*importmap_paths, vendor_path: "vendor/javascript")
     @importmap_paths = importmap_paths.flatten
     @importmap_paths = ["config/importmap.rb"] if @importmap_paths.empty?
-    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }
+    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }.uniq
     @vendor_path     = Pathname.new(vendor_path)
   end
 
@@ -59,24 +59,25 @@ class Importmap::Packager
     importmap.match(Importmap::Map.pin_line_regexp_for(package))
   end
 
-  def importmap_path_for(package)
-    importmap_paths.find do |path|
-      path.exist? && File.read(path).match?(Importmap::Map.pin_line_regexp_for(package))
-    end || importmap_paths.first
-  end
-
   def update_pin(package, pin)
-    path = importmap_path_for(package)
-    content = path.exist? ? File.read(path) : ""
+    pattern = Importmap::Map.pin_line_regexp_for(package)
+    existing_pins = importmap_paths.filter_map do |path|
+      next unless path.exist?
 
-    if packaged?(package)
-      content = content.gsub(Importmap::Map.pin_line_regexp_for(package), pin)
-    else
-      content += "\n" unless content.empty? || content.end_with?("\n")
-      content += "#{pin}\n"
+      content = File.read(path)
+      [path, content] if content.match?(pattern)
     end
 
-    File.write(path, content)
+    if existing_pins.any?
+      existing_pins.each { |path, content| File.write(path, content.gsub(pattern, pin)) }
+    else
+      path = importmap_paths.first
+      content = path.exist? ? File.read(path) : ""
+      content += "\n" unless content.empty? || content.end_with?("\n")
+      content += "#{pin}\n"
+      File.write(path, content)
+    end
+
     @importmap = nil
   end
 

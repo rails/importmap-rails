@@ -12,13 +12,13 @@ class Importmap::Npm
   self.base_uri = URI("https://registry.npmjs.org")
 
   def self.importmap_paths(default_path = "config/importmap.rb", configured_paths = [])
-    ([default_path] + configured_paths).uniq
+    ([default_path] + Array(configured_paths)).uniq
   end
 
   def initialize(*importmap_paths, vendor_path: "vendor/javascript")
     @importmap_paths = importmap_paths.flatten
     @importmap_paths = ["config/importmap.rb"] if @importmap_paths.empty?
-    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }
+    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }.uniq
     @vendor_path     = Pathname.new(vendor_path)
   end
 
@@ -76,7 +76,7 @@ class Importmap::Npm
     VulnerablePackage = Struct.new(:name, :severity, :vulnerable_versions, :vulnerability, keyword_init: true)
 
     def importmap
-      @importmap ||= @importmap_paths.map { |path| File.read(path) }.join("\n")
+      @importmap ||= @importmap_paths.select(&:exist?).map { |path| File.read(path) }.join("\n")
     end
 
     def get_package(package)
