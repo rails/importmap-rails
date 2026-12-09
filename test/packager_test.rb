@@ -3,7 +3,14 @@ require "importmap/packager"
 require "minitest/mock"
 
 class Importmap::PackagerTest < ActiveSupport::TestCase
-  setup { @packager = Importmap::Packager.new(Rails.root.join("config/importmap.rb")) }
+  setup do
+    @packager = Importmap::Packager.new(Rails.root.join("config/importmap.rb"))
+    @tempfiles = []
+  end
+
+  teardown do
+    @tempfiles.each { |path| FileUtils.rm_f(path) }
+  end
 
   test "successful import with mock" do
     response = Class.new do
@@ -249,6 +256,7 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     temp_file = Tempfile.create(['importmap', '.rb'])
     temp_file.write(content)
     temp_file.close
+    @tempfiles << temp_file.path
     temp_file.path
   end
 

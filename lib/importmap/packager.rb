@@ -1,6 +1,7 @@
 require "net/http"
 require "uri"
 require "json"
+require "importmap/paths"
 
 class Importmap::Packager
   PIN_REGEX = /#{Importmap::Map::PIN_REGEX}(.*)/.freeze # :nodoc:
@@ -16,9 +17,7 @@ class Importmap::Packager
   attr_reader :vendor_path, :importmap_paths
 
   def initialize(*importmap_paths, vendor_path: "vendor/javascript")
-    @importmap_paths = importmap_paths.flatten
-    @importmap_paths = ["config/importmap.rb"] if @importmap_paths.empty?
-    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }.uniq
+    @importmap_paths = Importmap::Paths.normalize(*importmap_paths)
     @vendor_path     = Pathname.new(vendor_path)
   end
 

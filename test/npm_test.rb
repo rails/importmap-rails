@@ -5,13 +5,6 @@ require "minitest/mock"
 class Importmap::NpmTest < ActiveSupport::TestCase
   setup { @npm = Importmap::Npm.new(file_fixture("outdated_import_map.rb")) }
 
-  test "builds importmap paths with the default first and no duplicates" do
-    default = Pathname.new("/app/config/importmap.rb")
-    extra = Pathname.new("/app/config/importmap-extra.rb")
-
-    assert_equal [default, extra], Importmap::Npm.importmap_paths(default, [extra, default])
-  end
-
   test "reads packages from multiple importmap paths" do
     npm = Importmap::Npm.new(
       file_fixture("outdated_import_map.rb"),
