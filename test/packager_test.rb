@@ -3,7 +3,14 @@ require "importmap/packager"
 require "minitest/mock"
 
 class Importmap::PackagerTest < ActiveSupport::TestCase
-  setup { @packager = Importmap::Packager.new(Rails.root.join("config/importmap.rb")) }
+  setup do
+    @packager = Importmap::Packager.new(Rails.root.join("config/importmap.rb"))
+    @tempfiles = []
+  end
+
+  teardown do
+    @tempfiles.each { |path| FileUtils.rm_f(path) }
+  end
 
   test "successful import with mock" do
     response = Class.new do
@@ -41,6 +48,50 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
         @packager.import("missing-package-that-doesnt-exist@17.0.2")
       end
     end
+  end
+
+  test "updates a pin in the importmap path that defines it" do
+    default = create_temp_importmap('pin "application"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.update_pin("md5", 'pin "md5", to: "https://cdn.skypack.dev/md5@2.3.0" # @2.3.0')
+
+    assert_includes File.read(extra), "# @2.3.0"
+    assert_not_includes File.read(default), "md5"
+  end
+
+  test "updates a pin in every importmap path that defines it" do
+    default = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.update_pin("md5", 'pin "md5", to: "https://cdn.skypack.dev/md5@2.3.0" # @2.3.0')
+
+    assert_includes File.read(default), "# @2.3.0"
+    assert_includes File.read(extra), "# @2.3.0"
+  end
+
+  test "removes a pin from every importmap path" do
+    default = create_temp_importmap('pin "application"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.remove("md5")
+
+    assert_not_includes File.read(extra), "md5"
+    assert_includes File.read(default), "application"
+  end
+
+  test "appends a new pin to the first importmap path" do
+    default = create_temp_importmap('pin "application"')
+    extra = create_temp_importmap('pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    packager = Importmap::Packager.new(default, extra)
+
+    packager.update_pin("react", 'pin "react", to: "https://cdn/react@18.0.0" # @18.0.0')
+
+    assert_includes File.read(default), 'pin "react"'
+    assert_not_includes File.read(extra), "react"
   end
 
   test "packaged?" do
@@ -202,9 +253,10 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
   private
 
   def create_temp_importmap(content)
-    temp_file = Tempfile.new(['importmap', '.rb'])
+    temp_file = Tempfile.create(['importmap', '.rb'])
     temp_file.write(content)
     temp_file.close
+    @tempfiles << temp_file.path
     temp_file.path
   end
 

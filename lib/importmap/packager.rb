@@ -1,6 +1,7 @@
 require "net/http"
 require "uri"
 require "json"
+require "importmap/paths"
 
 class Importmap::Packager
   PIN_REGEX = /#{Importmap::Map::PIN_REGEX}(.*)/.freeze # :nodoc:
@@ -13,11 +14,11 @@ class Importmap::Packager
   singleton_class.attr_accessor :endpoint
   self.endpoint = URI("https://api.jspm.io/generate")
 
-  attr_reader :vendor_path
+  attr_reader :vendor_path, :importmap_paths
 
-  def initialize(importmap_path = "config/importmap.rb", vendor_path: "vendor/javascript")
-    @importmap_path = Pathname.new(importmap_path)
-    @vendor_path    = Pathname.new(vendor_path)
+  def initialize(*importmap_paths, vendor_path: "vendor/javascript")
+    @importmap_paths = Importmap::Paths.normalize(*importmap_paths)
+    @vendor_path     = Pathname.new(vendor_path)
   end
 
   def import(*packages, env: "production", from: "jspm")
@@ -57,6 +58,28 @@ class Importmap::Packager
     importmap.match(Importmap::Map.pin_line_regexp_for(package))
   end
 
+  def update_pin(package, pin)
+    pattern = Importmap::Map.pin_line_regexp_for(package)
+    existing_pins = importmap_paths.filter_map do |path|
+      next unless path.exist?
+
+      content = File.read(path)
+      [path, content] if content.match?(pattern)
+    end
+
+    if existing_pins.any?
+      existing_pins.each { |path, content| File.write(path, content.gsub(pattern, pin)) }
+    else
+      path = importmap_paths.first
+      content = path.exist? ? File.read(path) : ""
+      content += "\n" unless content.empty? || content.end_with?("\n")
+      content += "#{pin}\n"
+      File.write(path, content)
+    end
+
+    @importmap = nil
+  end
+
   def download(package, url)
     ensure_vendor_directory_exists
     remove_existing_package_file(package)
@@ -69,7 +92,7 @@ class Importmap::Packager
   end
 
   def extract_existing_pin_options(packages)
-    return {} unless @importmap_path.exist?
+    return {} unless importmap_paths.any?(&:exist?)
 
     packages = Array(packages)
 
@@ -161,7 +184,7 @@ class Importmap::Packager
     end
 
     def importmap
-      @importmap ||= File.read(@importmap_path)
+      @importmap ||= importmap_paths.select(&:exist?).map { |path| File.read(path) }.join("\n")
     end
 
 
@@ -174,12 +197,16 @@ class Importmap::Packager
     end
 
     def remove_package_from_importmap(package)
-      all_lines = File.readlines(@importmap_path)
-      with_lines_removed = all_lines.grep_v(Importmap::Map.pin_line_regexp_for(package))
+      importmap_paths.each do |path|
+        next unless path.exist?
 
-      File.open(@importmap_path, "w") do |file|
-        with_lines_removed.each { |line| file.write(line) }
+        all_lines = File.readlines(path)
+        with_lines_removed = all_lines.grep_v(Importmap::Map.pin_line_regexp_for(package))
+
+        File.write(path, with_lines_removed.join)
       end
+      @importmap = nil
+      true
     end
 
     def download_package_file(package, url)
