@@ -139,7 +139,7 @@ Unpinning and removing "react"
 
 ### Pin paths and package specifiers
 
-`./bin/importmap pin` accepts npm package specifiers, including version constraints and scoped package names:
+`./bin/importmap pin` accepts npm package specifiers, including versioned packages and scoped package names:
 
 ```bash
 ./bin/importmap pin react@19.1.0
