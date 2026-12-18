@@ -8,7 +8,7 @@ class Importmap::Packager
 
   Error        = Class.new(StandardError)
   HTTPError    = Class.new(Error)
-  ServiceError = Error.new(Error)
+  ServiceError = Class.new(Error)
 
   singleton_class.attr_accessor :endpoint
   self.endpoint = URI("https://api.jspm.io/generate")
