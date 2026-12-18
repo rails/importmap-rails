@@ -137,6 +137,37 @@ If you later wish to remove a downloaded pin:
 Unpinning and removing "react"
 ```
 
+### Pin paths and package specifiers
+
+`./bin/importmap pin` accepts npm package specifiers, including version constraints and scoped package names:
+
+```bash
+./bin/importmap pin react@19.1.0
+./bin/importmap pin react --from jsdelivr
+```
+
+The command sends each specifier to the CDN resolver selected by `--from` (JSPM by default) and downloads the resolved module files into `vendor/javascript`. Each vendored file is named after its package, with `/` replaced by `--` for scoped or nested package names. For example, `@github/hotkey` is saved as `vendor/javascript/@github--hotkey.js`, and its pin is written as:
+
+```ruby
+pin "@github/hotkey", to: "@github--hotkey.js"
+```
+
+When writing pins by hand in `config/importmap.rb`, the first argument is the bare module specifier used in JavaScript, and `to:` points to either a file in an asset load path or a full URL:
+
+```ruby
+# A local file in app/javascript or vendor/javascript
+pin "application", to: "application.js"
+pin "@github/hotkey", to: "@github--hotkey.js"
+
+# A module hosted on a CDN
+pin "react", to: "https://ga.jspm.io/npm:react@19.1.0/index.js"
+
+# A subpath from a package
+pin "photoswipe/lightbox", to: "https://ga.jspm.io/npm:photoswipe@5.4.4/dist/photoswipe-lightbox.esm.js"
+```
+
+CDN URL layouts differ between JSPM, unpkg, and jsDelivr, so let `./bin/importmap pin` resolve the URL for a package when possible. Use explicit `to:` URLs for modules that are not available from the selected resolver or that need a specific build.
+
 ## Subresource Integrity (SRI)
 
 For enhanced security, importmap-rails supports [Subresource Integrity (SRI)](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) hashes for packages loaded from external CDNs.
