@@ -43,6 +43,22 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     end
   end
 
+  test "failed import with service error message" do
+    response = Class.new do
+      def body() { "error" => "Unable to resolve npm:missing-package@^1.0.0" }.to_json end
+      def code() "500" end
+    end.new
+
+    @packager.stub(:post_json, response) do
+      error = assert_raises(Importmap::Packager::ServiceError) do
+        @packager.import("missing-package@1.0.0")
+      end
+
+      assert_kind_of Importmap::Packager::Error, error
+      assert_equal "Unable to resolve npm:missing-package@^1.0.0", error.message
+    end
+  end
+
   test "packaged?" do
     assert @packager.packaged?("md5")
     assert_not @packager.packaged?("md5-extension")
