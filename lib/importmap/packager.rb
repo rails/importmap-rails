@@ -209,7 +209,7 @@ class Importmap::Packager
     end
 
     def package_filename(package)
-      package.gsub("/", "--") + ".js"
+      package.delete_prefix("#").gsub("/", "--") + ".js"
     end
 
     def extract_package_version_from(url)

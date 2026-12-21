@@ -44,6 +44,19 @@ class ImportmapTest < ActiveSupport::TestCase
     assert_match %r|assets/rich_text-.*\.js|, generate_importmap_json["imports"]["editor"]
   end
 
+  test "pin with a hash-prefixed module name accepts a sanitized vendored filename" do
+    resolver = Class.new do
+      def path_to_asset(path)
+        "/assets/#{path}"
+      end
+    end.new
+    importmap = Importmap::Map.new.tap { |map| map.pin "#dist/modules/src/node.js", to: "dist--modules--src--node.js.js" }
+
+    json = JSON.parse(importmap.to_json(resolver: resolver))
+
+    assert_equal "/assets/dist--modules--src--node.js.js", json["imports"]["#dist/modules/src/node.js"]
+  end
+
   test "local pin with integrity" do
     editor_path = generate_importmap_json["imports"]["editor"]
     assert_match %r|assets/rich_text-.*\.js|, editor_path
