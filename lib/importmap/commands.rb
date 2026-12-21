@@ -1,4 +1,5 @@
 require "thor"
+require "importmap/paths"
 require "importmap/packager"
 require "importmap/npm"
 
@@ -110,7 +111,7 @@ class Importmap::Commands < Thor
 
   private
     def importmap_paths
-      @importmap_paths ||= Importmap::Npm.importmap_paths(
+      @importmap_paths ||= Importmap::Paths.normalize(
         Rails.root.join("config/importmap.rb"),
         Rails.application.config.importmap.paths
       )

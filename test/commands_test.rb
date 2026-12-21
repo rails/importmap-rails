@@ -37,6 +37,30 @@ class CommandsTest < ActiveSupport::TestCase
     assert_includes out, "react 18.0.0"
   end
 
+  test "pin command appends a new package to the default path" do
+    File.write("#{@tmpdir}/dummy/config/importmap.rb", 'pin "application"')
+    File.write("#{@tmpdir}/dummy/config/importmap-extra.rb", 'pin "react", to: "https://cdn.skypack.dev/react@18.0.0"')
+    add_importmap_path("config/importmap-extra.rb")
+
+    out, _err = run_importmap_command("pin", "md5@2.2.0")
+
+    assert_includes out, "Pinning"
+    assert_includes File.read("#{@tmpdir}/dummy/config/importmap.rb"), 'pin "md5"'
+    assert_not_includes File.read("#{@tmpdir}/dummy/config/importmap-extra.rb"), 'pin "md5"'
+  end
+
+  test "unpin command removes a package from an additional path" do
+    File.write("#{@tmpdir}/dummy/config/importmap.rb", 'pin "application"')
+    File.write("#{@tmpdir}/dummy/config/importmap-extra.rb", 'pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"')
+    add_importmap_path("config/importmap-extra.rb")
+
+    out, _err = run_importmap_command("unpin", "md5")
+
+    assert_includes out, "Unpinning"
+    assert_not_includes File.read("#{@tmpdir}/dummy/config/importmap-extra.rb"), 'pin "md5"'
+    assert_includes File.read("#{@tmpdir}/dummy/config/importmap.rb"), 'pin "application"'
+  end
+
   test "packages command ignores additional importmap paths that do not exist" do
     File.write(
       "#{@tmpdir}/dummy/config/importmap.rb",
