@@ -111,10 +111,14 @@ class Importmap::Commands < Thor
 
   private
     def importmap_paths
-      @importmap_paths ||= Importmap::Paths.normalize(
-        Rails.root.join("config/importmap.rb"),
-        Rails.application.config.importmap.paths
-      )
+      @importmap_paths ||= begin
+        Rails.application.initialize! unless Rails.application.initialized?
+
+        Importmap::Paths.normalize(
+          Rails.root.join("config/importmap.rb"),
+          Rails.application.config.importmap.paths
+        )
+      end
     end
 
     def packager

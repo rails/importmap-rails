@@ -20,6 +20,17 @@ class CommandsTest < ActiveSupport::TestCase
     assert_includes JSON.parse(out), "imports"
   end
 
+  test "packages command reads paths added by engine initializers" do
+    File.write(
+      "#{@tmpdir}/dummy/config/importmap-engine.rb",
+      'pin "engine-package", to: "https://cdn.skypack.dev/engine-package@1.0.0"'
+    )
+
+    out, _err = run_importmap_command("packages")
+
+    assert_includes out, "engine-package 1.0.0"
+  end
+
   test "packages command reads default and additional importmap paths" do
     File.write(
       "#{@tmpdir}/dummy/config/importmap.rb",
