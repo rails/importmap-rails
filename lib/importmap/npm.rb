@@ -71,7 +71,9 @@ class Importmap::Npm
     VulnerablePackage = Struct.new(:name, :severity, :vulnerable_versions, :vulnerability, keyword_init: true)
 
     def importmap
-      @importmap ||= @importmap_paths.select(&:exist?).map { |path| File.read(path) }.join("\n")
+      @importmap ||= @importmap_paths.each_with_index.filter_map do |path, index|
+        File.read(path) if index.zero? || path.exist?
+      end.join("\n")
     end
 
     def get_package(package)

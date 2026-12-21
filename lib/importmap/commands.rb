@@ -132,10 +132,6 @@ class Importmap::Commands < Thor
 
       pin = packager.vendored_pin_for(package, url, preload)
 
-      update_importmap_with_pin(package, pin)
-    end
-
-    def update_importmap_with_pin(package, pin)
       packager.update_pin(package, pin)
     end
 
