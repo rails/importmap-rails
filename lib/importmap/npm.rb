@@ -11,9 +11,15 @@ class Importmap::Npm
   singleton_class.attr_accessor :base_uri
   self.base_uri = URI("https://registry.npmjs.org")
 
-  def initialize(importmap_path = "config/importmap.rb", vendor_path: "vendor/javascript")
-    @importmap_path = Pathname.new(importmap_path)
-    @vendor_path    = Pathname.new(vendor_path)
+  def self.importmap_paths(default_path = "config/importmap.rb", configured_paths = [])
+    ([default_path] + configured_paths).uniq
+  end
+
+  def initialize(*importmap_paths, vendor_path: "vendor/javascript")
+    @importmap_paths = importmap_paths.flatten
+    @importmap_paths = ["config/importmap.rb"] if @importmap_paths.empty?
+    @importmap_paths = @importmap_paths.map { |path| Pathname.new(path) }
+    @vendor_path     = Pathname.new(vendor_path)
   end
 
   def outdated_packages
@@ -70,7 +76,7 @@ class Importmap::Npm
     VulnerablePackage = Struct.new(:name, :severity, :vulnerable_versions, :vulnerability, keyword_init: true)
 
     def importmap
-      @importmap ||= File.read(@importmap_path)
+      @importmap ||= @importmap_paths.map { |path| File.read(path) }.join("\n")
     end
 
     def get_package(package)
