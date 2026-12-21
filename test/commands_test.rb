@@ -37,6 +37,18 @@ class CommandsTest < ActiveSupport::TestCase
     assert_includes out, "react 18.0.0"
   end
 
+  test "packages command ignores additional importmap paths that do not exist" do
+    File.write(
+      "#{@tmpdir}/dummy/config/importmap.rb",
+      'pin "md5", to: "https://cdn.skypack.dev/md5@2.2.0"'
+    )
+    add_importmap_path("config/importmap-missing.rb")
+
+    out, _err = run_importmap_command("packages")
+
+    assert_includes out, "md5 2.2.0"
+  end
+
   test "update command updates pins in their additional importmap path" do
     File.write("#{@tmpdir}/dummy/config/importmap.rb", 'pin "application"')
     File.write(

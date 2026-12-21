@@ -21,6 +21,15 @@ class Importmap::NpmTest < ActiveSupport::TestCase
     assert_equal [ ["md5", "2.2.0"], ["react", "18.0.0"] ], npm.packages_with_versions
   end
 
+  test "ignores additional importmap paths that do not exist" do
+    npm = Importmap::Npm.new(
+      file_fixture("outdated_import_map.rb"),
+      Pathname.new("/nonexistent/importmap.rb")
+    )
+
+    assert_equal [ ["md5", "2.2.0"] ], npm.packages_with_versions
+  end
+
   test "successful outdated packages with mock" do
     response = { "dist-tags" => { "latest" => '2.3.0' } }.to_json
 
