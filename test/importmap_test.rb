@@ -44,6 +44,30 @@ class ImportmapTest < ActiveSupport::TestCase
     assert_match %r|assets/rich_text-.*\.js|, generate_importmap_json["imports"]["editor"]
   end
 
+  test "pin rejects dot-relative to paths" do
+    ["./folder/tom-select.js", "../folder/tom-select.js"].each do |path|
+      error = assert_raises(ArgumentError) do
+        Importmap::Map.new.pin "tom-select", to: path
+      end
+
+      assert_includes error.message, "relative path"
+      assert_includes error.message, "tom-select"
+    end
+  end
+
+  test "missing pin path warning names the pin" do
+    importmap = Importmap::Map.new.tap do |map|
+      map.pin "tom-select", to: "folder/tom-select/dist/esm/tom-select.complete.js"
+    end
+    warnings = []
+
+    Rails.logger.stub(:warn, ->(message) { warnings << message }) do
+      JSON.parse(importmap.to_json(resolver: ApplicationController.helpers))
+    end
+
+    assert warnings.any? { |warning| warning.include?("tom-select") && warning.include?("folder/tom-select") }
+  end
+
   test "local pin with integrity" do
     editor_path = generate_importmap_json["imports"]["editor"]
     assert_match %r|assets/rich_text-.*\.js|, editor_path

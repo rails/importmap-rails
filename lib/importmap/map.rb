@@ -70,6 +70,7 @@ class Importmap::Map
   end
 
   def pin(name, to: nil, preload: true, integrity: true)
+    validate_pin_path!(name, to)
     clear_cache
     @packages[name] = MappedFile.new(name: name, path: to || "#{name}.js", preload: preload, integrity: integrity)
   end
@@ -222,18 +223,29 @@ class Importmap::Map
       Rails.application.config.importmap.rescuable_asset_errors.any? { |e| error.is_a?(e) }
     end
 
-    def resolve_asset_paths(paths, resolver:)
-      paths.transform_values do |mapping|
-        resolve_asset_path(mapping.path, resolver:)
-      end.compact
+    def validate_pin_path!(name, path)
+      return unless path
+
+      path = path.to_s
+      if path == "." || path == ".." || path.start_with?("./", "../", ".\\", "..\\")
+        raise ArgumentError, "Invalid pin #{name.inspect}: to: #{path.inspect} is a relative path. Use an asset pipeline path, a root-relative path starting with \"/\", or a full URL."
+      end
     end
 
-    def resolve_asset_path(path, resolver:)
+    def resolve_asset_paths(paths, resolver:)
+      paths.each_with_object({}) do |(name, mapping), resolved|
+        if resolved_path = resolve_asset_path(mapping.path, resolver:, name:)
+          resolved[name] = resolved_path
+        end
+      end
+    end
+
+    def resolve_asset_path(path, resolver:, name: nil)
       begin
         resolver.path_to_asset(path)
       rescue => e
         if rescuable_asset_error?(e)
-          Rails.logger.warn "Importmap skipped missing path: #{path}"
+          Rails.logger.warn "Importmap skipped missing path for pin #{name.inspect}: #{path}"
           nil
         else
           raise e
