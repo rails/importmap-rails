@@ -318,6 +318,8 @@ And pinning JavaScript modules from the engine:
 pin_all_from File.expand_path("../app/assets/javascripts", __dir__)
 ```
 
+The `./bin/importmap` commands read pins from all configured import map paths. New pins are written to `config/importmap.rb`, and `update` or `unpin` changes every configured file that defines the package.
+
 
 ## Selectively importing modules
 
