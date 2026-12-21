@@ -4,6 +4,7 @@ require "json"
 
 class Importmap::Npm
   PIN_REGEX = /#{Importmap::Map::PIN_REGEX}.*/.freeze # :nodoc:
+  NPM_URL_REGEX = /(?:npm[:\/]|skypack\.dev\/|unpkg\.com\/)((?:@[^@\/\s"']+\/)?[^@\/\s"']+)@(\d+\.\d+\.\d+(?:[^\s"'\/]*))/.freeze # :nodoc:
 
   Error     = Class.new(StandardError)
   HTTPError = Class.new(Error)
@@ -49,14 +50,10 @@ class Importmap::Npm
   end
 
   def packages_with_versions
-    # We cannot use the name after "pin" because some dependencies are loaded from inside packages
+    # We cannot use only the name after "pin" because some dependencies are loaded from inside packages
     # Eg. pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0-beta.19/nodelibs/browser/buffer.js"
-    with_versions = importmap.scan(/^pin .*(?<=npm:|npm\/|skypack\.dev\/|unpkg\.com\/)([^@\/]+)@(\d+\.\d+\.\d+(?:[^\/\s"']*))/) |
-      importmap.scan(/#{PIN_REGEX} #.*@(\d+\.\d+\.\d+(?:[^\s]*)).*$/)
-
-    with_versions.map! do |package, version|
-      [extract_base_package_name(package), version]
-    end.uniq!
+    with_versions = importmap.lines.filter_map { |line| package_and_version_for(line) }
+    with_versions.uniq!
 
     vendored_packages_without_version(with_versions).each do |package, path|
       $stdout.puts "Ignoring #{package} (#{path}) since no version is specified in the importmap"
@@ -142,6 +139,29 @@ class Importmap::Npm
       raise HTTPError, "Unexpected transport error (#{error.class}: #{error.message})"
     end
 
+    def package_and_version_for(line)
+      match = line.strip.match(/\Apin\s+["']([^"']+)["']/)
+      return unless match
+
+      pin_name = match[1]
+      return if pin_name.start_with?("#")
+
+      if pin_name.match?(%r{\Ahttps?://})
+        url_match = pin_name.match(NPM_URL_REGEX)
+        return [extract_base_package_name(url_match[1]), url_match[2]] if url_match
+        return
+      end
+
+      if comment_version = line[/#.*@(\d+\.\d+\.\d+(?:[^\s]*))/, 1]
+        return [extract_base_package_name(pin_name), comment_version]
+      end
+
+      url = line[/to:\s*["']([^"']+)["']/, 1]
+      if url_match = url.to_s.match(NPM_URL_REGEX)
+        return [extract_base_package_name(url_match[1]), url_match[2]]
+      end
+    end
+
     def extract_base_package_name(package)
       if package.start_with?("@")
         # Scoped packages can have nested paths, e.g. @scope/package/subpath
@@ -170,7 +190,7 @@ class Importmap::Npm
       package, filename = match.captures
       filename ||= "#{package}.js"
 
-      return if versioned_packages.include?(package)
+      return if versioned_packages.include?(extract_base_package_name(package))
 
       path = File.join(@vendor_path, filename)
       [package, path] if File.exist?(path)

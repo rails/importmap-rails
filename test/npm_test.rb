@@ -82,6 +82,53 @@ class Importmap::NpmTest < ActiveSupport::TestCase
     assert_equal('2.1.1', packages[0][1])
   end
 
+  test "extracts package names and versions from specific file pins" do
+    npm = Importmap::Npm.new(file_fixture("specific_file_pin_import_map.rb"))
+
+    assert_equal [
+      ["flowbite", "3.1.1"],
+      ["@highlightjs/cdn-assets", "11.10.0"],
+      ["intl-tel-input", "18.2.1"]
+    ], npm.packages_with_versions
+  end
+
+  test "extracts a scoped package from a CDN URL without a version comment" do
+    Dir.mktmpdir do |dir|
+      path = Pathname.new(dir).join("importmap.rb")
+      File.write(path, 'pin "@highlightjs/cdn-assets/es/core.min.js", to: "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/es/core.min.js"\n')
+      npm = Importmap::Npm.new(path, vendor_path: dir)
+
+      assert_equal [["@highlightjs/cdn-assets", "11.10.0"]], npm.packages_with_versions
+    end
+  end
+
+  test "does not warn for versioned specific file pins" do
+    Dir.mktmpdir do |vendor_path|
+      create_vendored_file(vendor_path, "flowbite--dist--flowbite.turbo.min.js.js")
+      npm = Importmap::Npm.new(file_fixture("specific_file_pin_import_map.rb"), vendor_path: vendor_path)
+
+      stdout, _stderr = capture_io do
+        assert_equal 3, npm.packages_with_versions.size
+      end
+
+      assert_empty stdout
+    end
+  end
+
+  test "successful outdated packages for specific file pins using mock" do
+    npm = Importmap::Npm.new(file_fixture("specific_file_pin_import_map.rb"))
+    response = { "dist-tags" => { "latest" => "3.1.2" } }.to_json
+
+    npm.stub(:get_json, response) do
+      outdated_packages = npm.outdated_packages
+
+      assert_equal(1, outdated_packages.size)
+      assert_equal("flowbite", outdated_packages[0].name)
+      assert_equal("3.1.1", outdated_packages[0].current_version)
+      assert_equal("3.1.2", outdated_packages[0].latest_version)
+    end
+  end
+
   test "successful outdated packages with nested package path using mock" do
     npm = Importmap::Npm.new(file_fixture("nested_package_path_import_map.rb"))
     response = { "dist-tags" => { "latest" => '5.5.0' } }.to_json
