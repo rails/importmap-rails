@@ -19,6 +19,7 @@ require "active_storage/engine"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 require "importmap-rails"
+require_relative "../lib/dummy_importmap_engine"
 
 module Dummy
   class Application < Rails::Application

@@ -1,6 +1,7 @@
 require "net/http"
 require "uri"
 require "json"
+require "importmap/paths"
 
 class Importmap::Npm
   PIN_REGEX = /#{Importmap::Map::PIN_REGEX}.*/.freeze # :nodoc:
@@ -11,9 +12,9 @@ class Importmap::Npm
   singleton_class.attr_accessor :base_uri
   self.base_uri = URI("https://registry.npmjs.org")
 
-  def initialize(importmap_path = "config/importmap.rb", vendor_path: "vendor/javascript")
-    @importmap_path = Pathname.new(importmap_path)
-    @vendor_path    = Pathname.new(vendor_path)
+  def initialize(*importmap_paths, vendor_path: "vendor/javascript")
+    @importmap_paths = Importmap::Paths.normalize(*importmap_paths)
+    @vendor_path     = Pathname.new(vendor_path)
   end
 
   def outdated_packages
@@ -70,7 +71,9 @@ class Importmap::Npm
     VulnerablePackage = Struct.new(:name, :severity, :vulnerable_versions, :vulnerability, keyword_init: true)
 
     def importmap
-      @importmap ||= File.read(@importmap_path)
+      @importmap ||= @importmap_paths.each_with_index.filter_map do |path, index|
+        File.read(path) if index.zero? || path.exist?
+      end.join("\n")
     end
 
     def get_package(package)

@@ -5,6 +5,30 @@ require "minitest/mock"
 class Importmap::NpmTest < ActiveSupport::TestCase
   setup { @npm = Importmap::Npm.new(file_fixture("outdated_import_map.rb")) }
 
+  test "reads packages from multiple importmap paths" do
+    npm = Importmap::Npm.new(
+      file_fixture("outdated_import_map.rb"),
+      file_fixture("additional_import_map.rb")
+    )
+
+    assert_equal [ ["md5", "2.2.0"], ["react", "18.0.0"] ], npm.packages_with_versions
+  end
+
+  test "ignores additional importmap paths that do not exist" do
+    npm = Importmap::Npm.new(
+      file_fixture("outdated_import_map.rb"),
+      Pathname.new("/nonexistent/importmap.rb")
+    )
+
+    assert_equal [ ["md5", "2.2.0"] ], npm.packages_with_versions
+  end
+
+  test "raises when the default importmap path does not exist" do
+    npm = Importmap::Npm.new(Pathname.new("/nonexistent/importmap.rb"))
+
+    assert_raises(Errno::ENOENT) { npm.packages_with_versions }
+  end
+
   test "successful outdated packages with mock" do
     response = { "dist-tags" => { "latest" => '2.3.0' } }.to_json
 
