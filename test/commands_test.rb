@@ -144,6 +144,31 @@ class CommandsTest < ActiveSupport::TestCase
     assert_includes updated_content, "preload: false"
   end
 
+  test "update command updates subpath pins and preserves their options" do
+    importmap_config('pin "photoswipe/lightbox", to: "photoswipe--lightbox.js", preload: false # @5.4.3')
+
+    run_importmap_command("update")
+
+    pins = File.readlines("#{@tmpdir}/dummy/config/importmap.rb", chomp: true)
+    assert_equal 1, pins.size
+    assert_match(/\Apin "photoswipe\/lightbox", to: "photoswipe--lightbox.js", preload: false # @/, pins.first)
+    assert_not_includes pins.first, "@5.4.3"
+  end
+
+  test "update command keeps all pins of a package on the same version" do
+    importmap_config(<<~PINS.chomp)
+      pin "photoswipe" # @5.4.2
+      pin "photoswipe/lightbox", to: "photoswipe--lightbox.js" # @5.4.3
+    PINS
+
+    run_importmap_command("update")
+
+    versions = File.read("#{@tmpdir}/dummy/config/importmap.rb").scan(/# @(\S+)/).flatten
+    assert_equal 2, versions.size
+    assert_equal 1, versions.uniq.size
+    assert_not_includes ["5.4.2", "5.4.3"], versions.first
+  end
+
   private
     def importmap_config(content)
       File.write("#{@tmpdir}/dummy/config/importmap.rb", "#{content}\n")

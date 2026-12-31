@@ -90,7 +90,7 @@ class Importmap::Commands < Thor
   desc "update", "Update outdated package pins"
   def update
     if (outdated_packages = npm.outdated_packages).any?
-      package_names = outdated_packages.map(&:name)
+      package_names = outdated_packages.flat_map { |package| packager.versioned_pins_for(package.name) }.uniq
       packages_with_options = packager.extract_existing_pin_options(package_names)
 
       for_each_import(package_names, env: "production", from: "jspm") do |package, url|

@@ -96,6 +96,27 @@ class Importmap::PackagerTest < ActiveSupport::TestCase
     assert_equal %(pin "react", preload: ["foo", "bar"] # @17.0.2), @packager.vendored_pin_for("react", "https://cdn/react@17.0.2", ["foo", "bar"])
   end
 
+  test "versioned_pins_for returns every versioned pin of a package" do
+    packager = Importmap::Packager.new(create_temp_importmap(<<~PINS))
+      pin "chart.js" # @4.5.0
+      pin "chart.js/auto", to: "chart.js--auto.js", preload: false # @4.5.0
+      pin "chart.js/helpers", to: "https://ga.jspm.io/npm:chart.js@4.5.0/helpers/helpers.js"
+      pin "chart.js/local", to: "local_chart.js"
+      pin "chart.js-plugin" # @1.0.0
+      pin "@scope/package/subpath", to: "@scope--package--subpath.js" # @1.0.0
+    PINS
+
+    assert_equal ["chart.js", "chart.js/auto", "chart.js/helpers"], packager.versioned_pins_for("chart.js")
+    assert_equal ["@scope/package/subpath"], packager.versioned_pins_for("@scope/package")
+  end
+
+  test "versioned_pins_for returns the package when it is pinned under another name" do
+    packager = Importmap::Packager.new(create_temp_importmap(
+      'pin "buffer", to: "https://ga.jspm.io/npm:@jspm/core@2.0.0/nodelibs/browser/buffer.js"'))
+
+    assert_equal ["@jspm/core"], packager.versioned_pins_for("@jspm/core")
+  end
+
   test "extract_existing_pin_options with preload false" do
     temp_importmap = create_temp_importmap('pin "package1", preload: false')
     packager = Importmap::Packager.new(temp_importmap)

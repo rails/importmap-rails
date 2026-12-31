@@ -80,6 +80,14 @@ class Importmap::Packager
     end
   end
 
+  # Names of the versioned pins that belong to a package, including its subpaths, e.g. "chart.js" and "chart.js/auto".
+  # Falls back to the package itself, as a pin can have another name than the package it's loaded from.
+  def versioned_pins_for(package)
+    pins = importmap.lines.grep(/@\d+\.\d+\.\d+/).filter_map { |line| line.strip[PIN_REGEX, 1] }
+
+    pins.select { |pin| pin == package || pin.start_with?("#{package}/") }.presence || [ package ]
+  end
+
   private
     def build_package_options_lookup(lines)
       lines.each_with_object({}) do |line, package_options|
